@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PheWAS cell chart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, quiet, a research instrument rather than a poster
+   IDEA: a riso-printed specimen sheet: one strip per ICD chapter, evidence as countable cells
+   PICTURE: the strips themselves, full width, scrolling sideways like a long print
+   COLOUR and TYPE: white ground, ink, deep magenta (risk) and pale riso blue (protective); Spectral titles, Inter text
+   LAYOUT: title + key figures, controls, the strips, a reading panel for the selected endpoint, notes */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9eef4,#2e3552);--ink:light-dark(#14110f,#ecebe6);--mut:light-dark(#6b6862,#9c9a93);--rule:light-dark(#a7b5db,#2a2b30);--acc:light-dark(#1d2bd8,#8f99ff);
+--r-fill:light-dark(#9C1D62,#E070AA);--r-cell:light-dark(#c75592,#C95993);--r-grp:light-dark(#C76A9C,#A94A7C);--r-frac:light-dark(#AE3474,#CC5F98);--r-ink:light-dark(#9C1D62,#E070AA);
+--p-fill:light-dark(#B9CBE0,#4d74a0);--p-cell:light-dark(#5f7b9f,#44607F);--p-grp:light-dark(#8DA8C6,#5B7898);--p-frac:light-dark(#C9D7E8,#2E4661);--p-ink:light-dark(#9FB7D2,#4F6C8F);--p-ink-gap:light-dark(#074a9b,#074a9b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+p{color:light-dark(rgb(160, 169, 195),rgb(160, 169, 195)) !important;}
+#pickfile{
+  color: rgb(73, 102, 143);
+  background-color: rgb(225, 235, 248);
+  transition: .3s ease-out;
+}
+#pickfile:hover{
+  background-color: rgb(209, 226, 249);
+  
+}
+input[type=search]{background-color: rgb(251, 253, 255) !important;}
+input::placeholder{color:rgb(112, 134, 164)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font:500 clamp(28px,4vw,44px)/1.05 Spectral,Georgia,serif;margin:0 0 10px;text-wrap:balance;max-width:24ch}
+.lede{color:var(--mut);margin:0;max-width:68ch}
+.kpis{display:flex;flex-wrap:wrap;gap:12px 36px;margin-top:22px}
+.kpi b{display:block;font:500 clamp(26px,3vw,34px)/1.1 Spectral,Georgia,serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mut)}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding-block:12px}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+input[type=range]{width:140px;accent-color:var(--acc)}
+input[type=search],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;min-height:44px}
+input[type=search]{width:min(260px,100%)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+button{font:inherit;font-size:14px;color:var(--ink);background:none;border:1px solid var(--rule);border-radius:6px;padding:8px 12px;min-height:44px;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:13px;color:var(--mut);padding-top:12px}
+.legend span{display:flex;align-items:center;gap:6px}
+.strips{overflow-x:auto;padding:4px max(4vw,16px) 8px;scrollbar-width:thin}
+.strip{margin-top:30px}
+.strip h3{position:sticky;left:0;display:inline-block;margin:6px 0 0;font:500 13px/1.3 Inter,sans-serif;color:var(--ink);white-space:nowrap;background:var(--bg);padding-right:8px}
+.strip h3 em{font-style:normal;color:var(--mut);font-weight:400}
+.strip svg{display:block;overflow:visible}
+.empty{color:var(--mut);font-size:14px;padding:20px 0}
+.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:6px 28px;border-top:1px solid var(--rule);padding-top:16px;min-height:120px}
+.panel h2{grid-column:1/-1;font:500 22px/1.2 Spectral,Georgia,serif;margin:0}
+.panel dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px}
+.panel dt{color:var(--mut)}.panel dd{margin:0;font-variant-numeric:tabular-nums}
+.panel .also{grid-column:1/-1;font-size:13px;color:var(--mut)}
+#tip{position:fixed;left:0;top:0;z-index:10;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;max-width:320px;box-shadow:0 4px 14px light-dark(rgba(0,0,0,.12),rgba(0,0,0,.5));opacity:0;transition:opacity .08s}
+#tip.on{opacity:1}#tip b{display:block;font-weight:500;margin-bottom:4px}#tip dl{margin:0;display:grid;grid-template-columns:auto auto;gap:1px 10px;font-variant-numeric:tabular-nums}#tip dt{color:var(--mut)}#tip dd{margin:0;text-align:right}
+#tip .tg{display:grid;grid-template-columns:auto auto;gap:1px 14px;font-variant-numeric:tabular-nums}#tip .tg.c3{grid-template-columns:auto auto auto}#tip .k{color:var(--mut)}#tip .v,#tip .d,#tip .h{text-align:right}#tip .h{font-size:11px;color:var(--mut)}#tip .d{color:var(--mut)}#tip .d.up{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){#tip{transition:none}}
+.sticky{position:sticky;top:0;z-index:5;background:var(--bg);padding-bottom:8px!important;border-bottom:1px solid var(--rule)}
+.status{font-size:13px;color:var(--mut);margin:8px 0 0}
+body.drag::after{content:'Drop the file to load it';position:fixed;inset:12px;border:2px dashed var(--acc);border-radius:12px;display:grid;place-items:center;font-size:20px;color:var(--acc);background:color-mix(in srgb,var(--bg) 85%,transparent);z-index:20;pointer-events:none}
+.notes{font-size:14px;color:var(--mut);max-width:72ch}
+.notes p{margin:0 0 8px}
+/* chart marks */
+.e{cursor:pointer}
+.s.r .cell,.s.r .solo{fill:var(--r-fill)}.s.r .cell{stroke:var(--r-cell);stroke-width:.7}.s.r .frac{fill:var(--r-frac)}.s.r .grp{fill:none;stroke:var(--r-grp);stroke-width:.9}
+.s.p .cell,.s.p .solo{fill:var(--p-fill)}.s.p .cell{stroke:var(--p-cell);stroke-width:.7}.s.p .frac{fill:var(--p-frac)}.s.p .grp{fill:none;stroke:var(--p-grp);stroke-width:.9}
+.n.r .cell,.n.r .solo{fill:url(#hr)}.n.r .cell{stroke:var(--r-ink);stroke-opacity:.25;stroke-width:.5}.n.r .frac{fill:url(#hrf)}.n.r .grp{fill:none;stroke:var(--r-ink);stroke-opacity:.55;stroke-width:.5}
+.n.p .cell,.n.p .solo{fill:url(#hp)}.n.p .cell{stroke:var(--p-ink);stroke-opacity:.45;stroke-width:.5}.n.p .frac{fill:url(#hpf)}.n.p .grp{fill:none;stroke:var(--p-ink);stroke-opacity:.9;stroke-width:.5}
+.s.r .solo{stroke:var(--r-grp);stroke-width:.9}.s.p .solo{stroke:var(--p-grp);stroke-width:.9}.n.r .solo{stroke:var(--r-ink);stroke-opacity:.55;stroke-width:.5}.n.p .solo{stroke:var(--p-ink);stroke-opacity:.9;stroke-width:.5}
+.hl-r{stroke:var(--r-ink);stroke-width:.9}.hl-p{stroke:var(--p-ink);stroke-width:.9}
+.mark{fill-opacity:0;stroke:var(--acc);stroke-width:1.5}
+.selu{stroke:var(--ink);stroke-width:3;stroke-linecap:butt}
+.dim{fill-opacity:.07; stroke-opacity:.01}
+.gap{stroke-opacity:1; fill-opacity:0;stroke-width:.9;stroke-dasharray:4 1.5 1 1.5}.e.r .gap{stroke:var(--r-ink); stroke-opacity: 1;}.e.p .gap{stroke:var(--p-ink-gap);stroke-opacity: 1;}
+.e.r .clipm{fill:var(--r-ink)}.e.p .clipm{fill:var(--p-ink)}
+.refbox{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding-top:12px}.refbox[hidden]{display:none}
+.refbox svg{flex:none;overflow:visible}.refbox .rl{font-size:12px;fill:var(--ink)}.refbox .mutd{fill:var(--mut)}.refbox .rz{font:500 18px Spectral,Georgia,serif;fill:var(--ink)}
+.refmeta{display:grid;gap:2px;max-width:46ch;font-size:13px;color:var(--mut)}.refmeta b{font-weight:500;font-size:15px;color:var(--ink)}
+.refbox .x{width:44px;height:44px;padding:0;font-size:22px;line-height:1;border-radius:50%;margin-left:auto}
+.grid{stroke:var(--rule);stroke-width:1}.base{stroke:var(--mut);stroke-width:1}
+@media(max-width:600px){.ctl{gap:10px 16px}input[type=range]{width:110px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<pattern id="hr" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hl-r" x1="0" y1="0" x2="0" y2="2.4" stroke-opacity=".7"/></pattern>
+<pattern id="hp" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hl-p" x1="0" y1="0" x2="0" y2="2.4" stroke-opacity=".95"/></pattern>
+<pattern id="hrf" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hl-r" x1="0" y1="0" x2="0" y2="2.4" stroke-opacity=".35"/></pattern>
+<pattern id="hpf" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hl-p" x1="0" y1="0" x2="0" y2="2.4" stroke-opacity=".5"/></pattern>
+</defs></svg>
+
+<header class="band">
+<h1 id="title">Strongest evidence in autoimmune and thyroid endpoints</h1>
+<p class="lede">This chart shows one genetic variant and how strongly it is associated with each disease endpoint in FinnGen. Each rectangle is one association. Its width is the precision of the estimate (1/se), its height is the effect size (|β|, the log odds ratio for the alternative allele), and so its area is the strength of the evidence (|z|). Each full cell is one unit of z, and outlined groups contain six. Colour shows whether the variant raises (risk) or lowers (protective) the odds of the disease. Solid rectangles are significant after Bonferroni correction across all endpoints; hatched ones are not. Click a rectangle to compare every other association with it: the part each one shares with the selected one fades, any extra evidence stays solid, and any shortfall appears as dot-dashed cells on top. To clear the comparison, click elsewhere, press Esc, or use ×.</p>
+<div class="kpis" id="kpis"></div>
+</header>
+
+<section class="band sticky" style="padding-block:0">
+<div class="ctl">
+<label>Width <input type="range" id="zoom" min="0.05" max="1.5" step="0.01" value="1"></label>
+<label>Height <input type="range" id="tall" min="80" max="400" step="10" value="300"></label>
+<label>Order <select id="sort"><option value="z">by |z|</option><option value="b">by |β|</option><option value="w">by precision</option></select></label>
+<label><input type="checkbox" id="sig"> Significant only</label>
+<input type="search" id="q" placeholder="Find endpoint or code" aria-label="Find endpoint">
+<button id="fit" type="button" style="display: none;">Fit widest chapter</button>
+<button id="pickfile" type="button">Load data…</button><input type="file" id="file" accept=".json,.tsv,.txt,.csv,application/json,text/tab-separated-values,text/csv" hidden>
+</div>
+<p class="status" id="status" aria-live="polite">Load a FinnGen PheWAS JSON or a TSV/CSV with the same column names (phenocode, phenostring, category, pval, beta, n_case, n_control; sebeta optional), or drop it on the page.</p>
+<div class="refbox" id="refbox" hidden></div>
+<div class="legend" id="legend"></div>
+</section>
+
+<div id="tip" role="tooltip" aria-hidden="true"></div>
+<div class="strips" id="strips"><p class="empty">Loading data…</p></div>
+
+<section class="band"><div class="panel" id="panel"><h2>Tap or hover a rectangle</h2></div></section>
+
+<section class="band notes">
+<p id="nData">Data: FinnGen PheWAS for a single variant (the file does not name it), 3,095 endpoint rows. Standard errors were not in the file and are derived as |β|/|z|, with |z| from the two-sided p-value; they match an independent estimate from allele frequency and case counts to within a few percent for almost every endpoint.</p>
+<p>Significance: |z| above <span id="zt"></span>, the Bonferroni threshold for 0.05 over <span id="ztN"></span> tests. Endpoints with identical results (nested definitions) are merged into one rectangle; the reading panel lists the merged names.</p>
+<p>Chapters come from, in order: the FinnGen chapter prefix in the phenocode (K11_ → XI), a chapter tag in the category, a lookup table of regexes for FinnGen's non-ICD codes (T1D → IV, KRA_PSY → V, GOUT → XIII…), a table of disease words in the endpoint name, and plain ICD-10 codes (K50 → XI). Cross-chapter endpoints (e.g. all autoimmune diseases) and generic drug purchases stay under "Other". Areas are exact: the 3 px gaps sit between rectangles rather than being cut from them, and no minimum width is imposed, so very imprecise endpoints can be thinner than a pixel at low zoom.</p>
+</section>
+
+<script>
+{
+let ZT=4.3123;const GAP=3;
+const CH={I:['Infectious & parasitic','A–B'],II:['Neoplasms','C–D'],III:['Blood & immune','D'],IV:['Endocrine & metabolic','E'],V:['Mental & behavioural','F'],VI:['Nervous system','G'],VII:['Eye','H'],VIII:['Ear','H'],IX:['Circulatory','I'],X:['Respiratory','J'],XI:['Digestive','K'],XII:['Skin','L'],XIII:['Musculoskeletal','M'],XIV:['Genitourinary','N'],XV:['Pregnancy','O'],XVI:['Perinatal','P'],XVII:['Congenital','Q'],XVIII:['Symptoms & findings','R'],XIX:['Injury & poisoning','S–T'],XX:['External causes','V–Y'],XXI:['Health-service factors','Z'],'—':['Other / cross-chapter','']};
+const ORDER=Object.keys(CH);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f=(v,d)=>Number(v).toFixed(d);
+const fp=p=>!(p>0)?'<1e-300':p<1e-3?Number(p).toExponential(1):f(p,3);
+let D=[],sel=-1,raf=0;
+const st={ws:1,hs:300,sort:'z',sig:false,q:''};
+
+function pack(x,yb,w,h,wts){
+  const T=wts.reduce((a,b)=>a+b,0),m=wts.length;if(!m||T<=0)return[];
+  const u=Math.max(...wts);
+  let r=Math.max(1,Math.min(m,Math.round(Math.sqrt((T/u)*h/w))));
+  const c=Math.ceil(m/r);r=Math.ceil(m/c);const out=[];
+  for(let i=0;i<r;i++){const row=wts.slice(i*c,(i+1)*c),rw=row.reduce((a,b)=>a+b,0),rh=h*rw/T;let xx=x;
+    for(const wt of row){const cw=w*wt/rw;out.push([xx,yb-rh,cw,rh,wt]);xx+=cw;}yb-=rh;}
+  return out;}
+const units=z=>{const n=Math.floor(z),fr=z-n,a=Array(n).fill(1);if(fr>0.04||!n)a.push(Math.max(fr,0.05));return a;};
+const r2=v=>Math.round(v*100)/100;
+
+/* cell geometry: cuts at every integer z, at every 6 (groups) and at the reference |z| */
+function cutCells(z,ref){
+  const pts=[0,z];for(let k=1;k<z-1e-9;k++)pts.push(k);
+  if(ref!=null&&ref>1e-9&&ref<z-1e-9)pts.push(ref);
+  pts.sort((a,b)=>a-b);const groups=[];
+  for(let j=0;j<pts.length-1;j++){const a=pts[j],b=pts[j+1],wt=b-a;if(wt<1e-6)continue;
+    const gi=Math.floor(a/6+1e-9);(groups[gi]=groups[gi]||[]).push({wt,dim:ref!=null&&b<=ref+1e-9,frac:b===z&&z%1>1e-9&&wt<1});}
+  return groups.filter(Boolean);}
+function drawCells(x,yb,w,h,z,ref){
+  let s='';const groups=cutCells(z,ref);
+  const G=pack(x,yb,w,h,groups.map(g=>g.reduce((t,c)=>t+c.wt,0)));
+  G.forEach(([gx,gy,gwd,ght],k)=>{const cs=groups[k];
+    pack(gx,gy+ght,gwd,ght,cs.map(c=>c.wt)).forEach(([cx,cy,cw,ch],j)=>{const c=cs[j];
+      s+=`<rect class="cell${c.frac?' frac':''}${c.dim?' dim':''}" x="${r2(cx)}" y="${r2(cy)}" width="${r2(cw)}" height="${r2(ch)}"/>`;});});
+  for(const [gx,gy,gwd,ght] of G)s+=`<rect class="grp" x="${r2(gx)}" y="${r2(gy)}" width="${r2(gwd)}" height="${r2(ght)}"/>`;
+  return s;}
+/* dashed tiles for the gap up to the reference, stacked on top and clipped at the strip top (y = 0) */
+function drawGap(x,top,w,h,z,ref){
+  const def=ref-z;if(!(def>1e-6))return'';
+  /* every z unit covers the same area (ws*hs px²); use it directly, not the drawn height, which is padded for flat rectangles */
+  const hd=def*st.ws*st.hs/w,pts=[z,ref];for(let k=Math.ceil(z+1e-9);k<ref-1e-9;k++)pts.push(k);pts.sort((a,b)=>a-b);
+  const wts=[];for(let j=0;j<pts.length-1;j++)if(pts[j+1]-pts[j]>1e-6)wts.push(pts[j+1]-pts[j]);
+  let s='';const solo=w<2.2;
+  const boxes=solo?[[x,top-hd,w,hd]]:pack(x,top,w,hd,wts);
+  for(const [cx,cy,cw,ch] of boxes){const y0=Math.max(cy,0),hh=cy+ch-y0;if(hh<=0.2)continue;
+    s+=`<rect class="gap" x="${r2(cx)}" y="${r2(y0)}" width="${r2(cw)}" height="${r2(hh)}"/>`;}
+  if(top-hd<0)s+=`<polygon class="clipm" points="${r2(x+w/2)},0 ${r2(x+w/2-3)},5 ${r2(x+w/2+3)},5"/>`;
+  return s;}
+function mark(i,x,yb,w,h){
+  const e=D[i],z=Math.abs(e.z),ref=sel>=0&&i!==sel?Math.abs(D[sel].z):null; /* the selected endpoint keeps its full colour */
+  const cls=(z>ZT?'s ':'n ')+(e.b>=0?'r':'p')+(i===sel?' sel':'');
+  let s=`<g class="e ${cls}" data-i="${i}">`;
+  if(w<2.2||h<2.2){
+    const W=r2(Math.max(w,0.3)),H=Math.max(h,0.5);
+    if(ref==null)s+=`<rect class="solo" x="${r2(x)}" y="${r2(yb-H)}" width="${W}" height="${r2(H)}"/>`;
+    else{const hm=z>0?H*Math.min(z,ref)/z:H;
+      s+=`<rect class="solo dim" x="${r2(x)}" y="${r2(yb-hm)}" width="${W}" height="${r2(hm)}"/>`;
+      if(H-hm>0.05)s+=`<rect class="solo" x="${r2(x)}" y="${r2(yb-H)}" width="${W}" height="${r2(H-hm)}"/>`;}
+  }else s+=drawCells(x,yb,w,h,z,ref);
+  if(ref!=null&&z<ref)s+=drawGap(x,yb-Math.max(h,0.5),Math.max(w,0.3),Math.max(h,0.5),z,ref);
+  if(i===sel)s+=`<line class="selu" x1="${r2(x)}" x2="${r2(x+Math.max(w,2))}" y1="${r2(yb+3)}" y2="${r2(yb+3)}"/>`;
+  if(e.hit)s+=`<rect class="mark" x="${r2(x-1.5)}" y="${r2(yb-h-1.5)}" width="${r2(Math.max(w,0.3)+3)}" height="${r2(Math.max(h,0.5)+3)}"/>`;
+  return s+'</g>';}
+
+/* selected endpoint, drawn in the sticky header, fitted to a fixed box */
+function renderRef(){
+  const box=$('refbox');
+  if(sel<0||!D[sel]){box.hidden=true;box.innerHTML='';return;}
+  const e=D[sel],z=Math.abs(e.z),w=st.ws/e.se,h=Math.abs(e.b)*st.hs,FW=150,FH=64,k=Math.min(FW/w,FH/h);
+  const rw=w*k,rh=h*k,L=96,T=6,Wsvg=Math.ceil(L+rw+120),Hsvg=Math.ceil(T+rh+22),yb=T+rh,cls=(z>ZT?'s ':'n ')+(e.b>=0?'r':'p');
+  const fig=`<svg width="${Wsvg}" height="${Hsvg}" role="img" aria-label="Selected endpoint: width 1/se ${f(1/e.se,1)}, height |β| ${f(Math.abs(e.b),3)}, area |z| ${f(z,2)}">
+   <g class="e ${cls}">${drawCells(L,yb,rw,rh,z,null)}</g>
+   <text class="rl" x="${L-8}" y="${r2(T+rh/2-2)}" text-anchor="end">|β| ${f(Math.abs(e.b),3)}</text>
+   <text class="rl mutd" x="${L-8}" y="${r2(T+rh/2+13)}" text-anchor="end">OR ${f(Math.exp(e.b),2)}</text>
+   <text class="rl" x="${r2(L+rw/2)}" y="${r2(yb+16)}" text-anchor="middle">1/se ${f(1/e.se,1)} <tspan class="mutd">(se ${f(e.se,4)})</tspan></text>
+   <text class="rz" x="${r2(L+rw+10)}" y="${r2(T+rh/2+2)}">|z| ${f(z,2)}</text>
+   <text class="rl mutd" x="${r2(L+rw+10)}" y="${r2(T+rh/2+18)}">p ${esc(fp(e.p))}</text></svg>`;
+  box.innerHTML=`${fig}<div class="refmeta"><b>${esc(e.n)}</b><span>${esc(e.c)} · ${z>ZT?'significant':'not significant'}, ${e.b>=0?'risk':'protective'} · reference for the comparison</span></div>
+   <button type="button" class="x" id="refx" aria-label="Clear selection">×</button>`;
+  box.hidden=false;$('refx').addEventListener('click',deselect);}
+function deselect(){if(sel<0)return;sel=-1;render();renderRef();}
+
+function render(){
+  raf=0;if(sel>=0)renderRef();
+  const q=st.q.trim().toLowerCase();
+  D.forEach(e=>e.hit=!!q&&(e.n.toLowerCase().includes(q)||e.c.toLowerCase().includes(q)||e.also.some(a=>a.toLowerCase().includes(q))));
+  const key={z:e=>-Math.abs(e.z),b:e=>-Math.abs(e.b),w:e=>e.se}[st.sort];
+  const out=[];
+  for(const ch of ORDER){
+    let idx=D.map((e,i)=>i).filter(i=>D[i].ch===ch&&(!st.sig||Math.abs(D[i].z)>ZT));
+    if(!idx.length)continue;
+    idx.sort((a,b)=>key(D[a])-key(D[b]));
+    const all=D.filter(e=>e.ch===ch),ns=all.filter(e=>Math.abs(e.z)>ZT).length;
+    const W=idx.reduce((s,i)=>s+st.ws/D[i].se,0)+GAP*(idx.length-1);
+    const H=Math.max(14,Math.round(Math.max(...idx.map(i=>Math.abs(D[i].b)))*st.hs)+4),B=H-1;
+    let x=0,g='';
+    for(const v of [0.25,0.5])if(v*st.hs<H-2)g+=`<line class="grid" x1="0" x2="${r2(W)}" y1="${r2(B-v*st.hs)}" y2="${r2(B-v*st.hs)}"/>`;
+    for(const i of idx){const w=st.ws/D[i].se;g+=mark(i,x,B,w,Math.abs(D[i].b)*st.hs);x+=w+GAP;}
+    g+=`<line class="base" x1="0" x2="${r2(W)}" y1="${B+0.5}" y2="${B+0.5}"/>`;
+    const [lab,lt]=CH[ch];
+    out.push(`<div class="strip"><svg width="${Math.ceil(W)+2}" height="${H+1}" role="img" aria-label="${esc(lab)}: ${all.length} endpoints">${g}</svg><h3>${ch} ${esc(lab)}${lt?' <em>('+lt+')</em>':''} <em>· ${all.length} endpoints · ${ns} significant</em></h3></div>`);
+  }
+  $('strips').innerHTML=out.join('')||'<p class="empty">No endpoints match these settings.</p>';
+  legend();
+}
+const later=()=>{if(!raf)raf=requestAnimationFrame(render);};
+
+function sw(cls,inner){return `<svg width="16" height="12" aria-hidden="true"><g class="e ${cls}">${inner||'<rect class="cell" x="0.5" y="0.5" width="15" height="11"/>'}</g></svg>`;}
+function legend(){
+  const w100=100*st.ws,h25=0.25*st.hs;
+  $('legend').innerHTML=
+   `<span>${sw('s r')}Risk, significant</span><span>${sw('s p')}Protective, significant</span>`+
+   `<span>${sw('n r')}${sw('n p')}Not significant</span>`+
+   `<span><svg width="${Math.max(6,Math.round(w100))+2}" height="12" aria-hidden="true"><line class="base" x1="1" x2="${r2(w100+1)}" y1="6" y2="6"/><line class="base" x1="1" x2="1" y1="2" y2="10"/><line class="base" x1="${r2(w100+1)}" x2="${r2(w100+1)}" y1="2" y2="10"/></svg>1/se = 100</span>`+
+   `<span>Gridlines at |β| 0.25 and 0.5 (OR ×${f(Math.exp(.25),2)}, ×${f(Math.exp(.5),2)})</span><span>Cell = 1 z · group = 6 z</span>`+
+   (sel>=0?`<span>${sw('s r','<rect class="cell dim" x="0.5" y="0.5" width="15" height="11"/>')}Up to the selected |z|</span><span>${sw('s r')}Excess over it</span><span>${sw('s r','<rect class="gap" x="0.5" y="0.5" width="15" height="11"/>')}Short of it (▲ = clipped)</span>`:'');}
+
+function show(i){
+  const e=D[i];if(!e)return;
+  const lo=Math.exp(e.b-1.96*e.se),hi=Math.exp(e.b+1.96*e.se),z=Math.abs(e.z),[lab]=CH[e.ch];
+  $('panel').innerHTML=`<h2>${esc(e.n)}</h2>
+  <dl><dt>Code</dt><dd>${esc(e.c)}</dd><dt>Chapter</dt><dd>${esc(e.ch)} ${esc(lab)}</dd><dt>Cases</dt><dd>${e.nc!=null?e.nc.toLocaleString('en'):'—'} / ${e.nn!=null?e.nn.toLocaleString('en'):'—'} controls</dd></dl>
+  <dl><dt>OR</dt><dd>${f(Math.exp(e.b),3)} (${f(lo,3)}–${f(hi,3)})</dd><dt>β ± se</dt><dd>${f(e.b,4)} ± ${f(e.se,4)}</dd><dt>z · p</dt><dd>${f(e.z,2)} · ${fp(e.p)}</dd></dl>
+  <dl><dt>Cells</dt><dd>${Math.floor(z/6)} × 6 + ${f(z-6*Math.floor(z/6),1)}</dd><dt>Status</dt><dd>${z>ZT?'Significant':'Not significant'}, ${e.b>=0?'risk':'protective'}</dd></dl>
+  ${e.also.length?`<p class="also">Merged identical results: ${e.also.map(esc).join('; ')}</p>`:''}`;}
+
+function pick(ev,commit){const g=ev.target.closest&&ev.target.closest('g.e[data-i]');
+  if(!g){if(commit)deselect();return;}
+  const i=+g.dataset.i;show(i);
+  if(commit){sel=sel===i?-1:i;tipI=-1;render();renderRef();if(sel>=0)show(sel);}}
+let tipI=-1;const tip=$('tip');
+function moveTip(ev){
+  const g=ev.target.closest&&ev.target.closest('g.e[data-i]');
+  if(!g){tip.classList.remove('on');tipI=-1;return;}
+  const i=+g.dataset.i,e=D[i],key=i+'|'+sel;
+  if(key!==tipI){tipI=key;
+    const R=sel>=0&&i!==sel?D[sel]:null,sg=v=>(v>=0?'+':'−');
+    const rows=[['se',f(e.se,4),R&&e.se-R.se,4],['β',f(e.b,4),R&&Math.abs(e.b)-Math.abs(R.b),4],['z',f(e.z,2),R&&Math.abs(e.z)-Math.abs(R.z),2]];
+    tip.innerHTML=`<b>${esc(e.n)}</b><div class="tg${R?' c3':''}">`+
+      (R?'<span></span><span class="h">value</span><span class="h">Δ selected</span>':'')+
+      rows.map(([k,v,d,n])=>`<span class="k">${k}</span><span class="v">${v}</span>`+(R?`<span class="d${d>=0?' up':''}">${sg(d)}${f(Math.abs(d),n)}</span>`:'')).join('')+'</div>';}
+  tip.classList.add('on');
+  const r=tip.getBoundingClientRect(),pad=14;
+  let x=ev.clientX+pad,y=ev.clientY+pad;
+  if(x+r.width>innerWidth-4)x=ev.clientX-pad-r.width;
+  if(y+r.height>innerHeight-4)y=ev.clientY-pad-r.height;
+  tip.style.transform=`translate(${Math.max(4,x)}px,${Math.max(4,y)}px)`;}
+$('strips').addEventListener('pointermove',ev=>{if(ev.pointerType==='mouse'){moveTip(ev);pick(ev,false);}});
+$('strips').addEventListener('scroll',()=>{tip.classList.remove('on');tipI=-1;});
+addEventListener('scroll',()=>{tip.classList.remove('on');tipI=-1;},{passive:true});
+$('strips').addEventListener('click',ev=>{ev.stopPropagation();pick(ev,true);});
+$('strips').addEventListener('pointerleave',()=>{tip.classList.remove('on');tipI=-1;if(sel>=0)show(sel);});
+document.addEventListener('click',ev=>{if(sel<0||!ev.target.closest||!document.contains(ev.target))return;if(ev.target.closest('#strips,.sticky,#panel'))return;deselect();});
+addEventListener('keydown',ev=>{if(ev.key==='Escape')deselect();});
+$('zoom').addEventListener('input',e=>{st.ws=+e.target.value;later();});
+$('tall').addEventListener('input',e=>{st.hs=+e.target.value;later();});
+$('sort').addEventListener('change',e=>{st.sort=e.target.value;render();});
+$('sig').addEventListener('change',e=>{st.sig=e.target.checked;render();});
+$('q').addEventListener('input',e=>{st.q=e.target.value;render();const m=document.querySelector('.mark');if(m&&m.scrollIntoView)m.scrollIntoView({block:'nearest',inline:'center'});});
+$('fit').addEventListener('click',()=>{
+  const sums={};D.forEach(e=>{if(!st.sig||Math.abs(e.z)>ZT)sums[e.ch]=(sums[e.ch]||0)+1/e.se;});
+  const mx=Math.max(...Object.values(sums)),avail=$('strips').clientWidth-40;
+  st.ws=Math.max(0.01,avail/mx);$('zoom').value=Math.min(1.5,Math.max(0.05,st.ws));render();});
+
+/* ---------- statistics ---------- */
+const A=[-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00],
+Bq=[-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01],
+C=[-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00],
+Dd=[7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];
+function tailQ(logq){const t=Math.sqrt(-2*logq);return (((((C[0]*t+C[1])*t+C[2])*t+C[3])*t+C[4])*t+C[5])/((((Dd[0]*t+Dd[1])*t+Dd[2])*t+Dd[3])*t+1);}
+function qnorm(q){ /* lower-tail quantile, q in (0, 0.5] */
+  if(q<0.02425)return tailQ(Math.log(q));
+  const u=q-0.5,r=u*u;return (((((A[0]*r+A[1])*r+A[2])*r+A[3])*r+A[4])*r+A[5])*u/(((((Bq[0]*r+Bq[1])*r+Bq[2])*r+Bq[3])*r+Bq[4])*r+1);}
+function absZ(p,ml){ /* |z| from a two-sided p, or from -log10 p when p underflows */
+  const q=p/2;
+  if(q>=1e-300&&q<=0.5)return -qnorm(q);
+  if(ml>0)return -tailQ(-ml*Math.LN10-Math.LN2);
+  return NaN;}
+function erfc(x){const z=Math.abs(x),t=1/(1+0.5*z),r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?r:2-r;}
+const pTwo=z=>erfc(Math.abs(z)/Math.SQRT2);
+
+/* ---------- ICD chapters ----------
+   1. FinnGen chapter prefix in the phenocode (K11_ -> XI)
+   2. Chapter tag in the category text ("... (K11_)")
+   3. CODE table: regexes on the phenocode for FinnGen's non-ICD endpoints
+   4. NAME table: regexes on the endpoint name (organ / disease words)
+   5. Plain ICD-10 code (K50 -> XI); otherwise "Other" */
+const P2C={AB1:'I',C3:'II',CD2:'II',D3:'III',E4:'IV',F5:'V',G6:'VI',H7:'VII',H8:'VIII',I9:'IX',J10:'X',K11:'XI',L12:'XII',M13:'XIII',N14:'XIV',O15:'XV',P16:'XVI',Q17:'XVII',R18:'XVIII',ST19:'XIX',VWXY20:'XX',Z21:'XXI'};
+const PFX=Object.keys(P2C).join('|'),RE_CODE=new RegExp('^('+PFX+')_'),RE_CAT=new RegExp('\\(('+PFX+')_?\\)');
+const CODE=[ /* first match wins: specific rules before general ones */
+ [/^(AUTOIMMUNE|CHILDHOOD_ALLERGY|RX_(PARACETAMOL|CODEINE|GLUCOSAMINE))/,'—'],
+ [/^RX_CROHN|^OPER_.*COLECT|^GAST_OPER/,'XI'],[/^RX_RHEUMA|^OPER_ARTIF_JOINT/,'XIII'],[/^RX_(ANTIHYP|STATIN)/,'IX'],[/^RX_N05C/,'V'],[/^RX_INFERTILITY/,'XIV'],
+ [/^GEST_/,'XV'],[/^CONGEN/,'XVII'],[/^TRAUMBRAIN|^ANAPH/,'XIX'],
+ [/^(VD|PD_DEMENTIA)(_|$)|^(KRA_PSY|AUD|ALCOHOLMENTAL|ALCOHOLACUTE|ALCODELIRIUM|ALCOHOL_RELATED|ALCO_PRESCRIPTION|OFFICIAL_TILASTOKESKUS|SMOKING|ANTIDEPRESSANTS|BRUXISM)/,'V'],
+ [/^(AD|FE|GE|FTD|MND|SFN|AMN2)(_|$)|^(PDSTRICT|PD2ND|PD_|MIGRAINE|NEURODEGOTH|ALCONEURODEGEN|ALCOPOLYNEU|EPISEIZALCO|ENCEPHALITIS|MENINGITIS|SLEEP|OTHER_DRUGADVERS_SECONDA_PARKINSONI|DRUGADVERS_(HEADA|TREMOR))/,'VI'],
+ [/^(MYELOPROF|CML|POLYCYTVERA|THROMBOCYTAEMIA|CHRONMYELOPRO)/,'II'],
+ [/^(TBC|CMV|BACT_INTEST|YERSINIA|CAMPYLO|C_DIFFICILE|MYCOB|PNEUMO_SEPT|SEPTICHE)/,'I'],
+ [/^(ESOSINOPHIL|DRUGADVERS_NEUTROPENIA)/,'III'],
+ [/^(T1D|T2D|DM|DIABETES|KELA_DIAB|HYPOTHY|HYPOT_THYRO|THYROID|THYROTOX|DIS_THYROID|VIT_DEF|DRUGADVERS_ADRENOCORTICAL)/,'IV'],
+ [/^(MACULA|DRY_AMD|WET_AMD|DRUGADVERS_CATAR)/,'VII'],
+ [/^(FG_|C_STROKE|CARDIAC_|CARMYOPATHALCO|PHLEBI|HYPOTE_)/,'IX'],
+ [/^(ASTHMA|ALLERG_ASTHMA|NONALLERG_ASTHMA|COPD|ILD|PULM|IPF|BRONCHITIS|RESPIRATORYINSUFF|RESP_|VIRALPNEUMO|PNEUMOBACT|LUNG_|CPAP|NIV|INV_VENT|VOCALCORDDYS|RHINITIS|ALLERG_RHINITIS|POLLENALLERG|INFLUENZA|ACUTE_DRUGADVERS_INTERSTITIAL)/,'X'],
+ [/^(CROHN_ARTHR|ULCER_ARTHR|RHEUMA|RHEU_|GOUT|DRUGADVERS_GOUT|SLE|DRUGADVERS_SYSTEMIC_LUPUS|SYSTSCLE|CREST|PSOR_|JUVEN|SPONDYLO|PRIM_|SCND_|COX_|KNEE_|CHRYSTAL|CHONDRO|ARTHRO|ARTRHO|REAC_|REITER|FELTY|STILL|OTHER_SYSTCON|OSTPOPAT|OSTEOPOROSIS|OSTEON|DRUGADVERS_OSTEOPO|DERMATOPOLY|GIANT_CELL|NECROVASC|JOINTPAIN|CHARCOT)/,'XIII'],
+ [/^(CHOLELITH|APPENDACUT|APPENDICITIS|ABDOM_HERNIA|HERING|FEMHER|FEMNINGHER|FEMINGHER|CHRON|CROHN|ULCER|MUCOPROCT|DUODENAL|ALCOLIVER|ALCOGASTRITIS|ALCOPANC|CHIRBIL|CHIRHEP|CIRRHOSIS|FIBROLIV|NAFLD|NASH|DENTAL|TEMPOROMANDIB|TONGUE)/,'XI'],
+ [/^(PSORI_|ATOPIC|ALLERGIC_CONTACT|LOCALIZED_SKIN|GENERALI_SKIN)/,'XII'],
+ [/^ERECTILE/,'XIV'],
+ [/^(PAIN|WEIGHTLOSS|MEMLOSS|ANOSMIA|BLEEDING|INCREASEDMUSCLETONE|FALLS)(_|$)/,'XVIII']];
+const NAME=[
+ [/dementia|alzheimer|parkinson|epilep|migraine|headache|tremor|neuropath|multiple sclerosis|nervous system/i,'VI'],
+ [/thyro|diabet|obesity|metabolic|vitamin/i,'IV'],
+ [/schizo|depress|psychos|bipolar|anxiety|alcohol|autis|adhd|mental/i,'V'],
+ [/cancer|neoplasm|carcinoma|leuk(a)?emia|lymphoma|melanoma|myeloprolif/i,'II'],
+ [/sepsis|septic|tubercul|infection|viral|bacterial/i,'I'],
+ [/asthma|pneumon|lung|respirat|copd|bronch/i,'X'],
+ [/arthr|lupus|gout|osteopor|spondyl|connective tissue|myositis/i,'XIII'],
+ [/hepat|liver|colitis|crohn|gastr|pancrea|hernia|append|ulcer|bowel|intestin|esophag|oesophag/i,'XI'],
+ [/dermat|psoria|skin|eczema/i,'XII'],
+ [/heart|cardi|hypertens|stroke|vascul|arter|thromb|embol/i,'IX'],
+ [/kidney|renal|urinar|prostat/i,'XIV'],
+ [/macular|retin|glaucom|cataract|\beye\b/i,'VII'],
+ [/injur|poisoning|fracture|drug-induced|adverse/i,'XIX']];
+function icdLetter(code){const m=/^([A-Z])(\d{2})/.exec(code);if(!m)return null;const L=m[1],n=+m[2];
+  if('AB'.includes(L))return'I';if(L==='C')return'II';if(L==='D')return n<50?'II':'III';if(L==='H')return n<60?'VII':'VIII';
+  if('ST'.includes(L))return'XIX';if('VWXY'.includes(L))return'XX';
+  return {E:'IV',F:'V',G:'VI',I:'IX',J:'X',K:'XI',L:'XII',M:'XIII',N:'XIV',O:'XV',P:'XVI',Q:'XVII',R:'XVIII',Z:'XXI'}[L]||null;}
+function chapterOf(code,cat,name){
+  const c=code.toUpperCase();
+  let m=RE_CODE.exec(c);if(m)return P2C[m[1]];
+  m=RE_CAT.exec(cat);if(m)return P2C[m[1]];
+  for(const [re,ch] of CODE)if(re.test(c))return ch;
+  for(const [re,ch] of NAME)if(re.test(name))return ch;
+  return icdLetter(c)||'—';}
+
+/* ---------- reading files ---------- */
+function parseDelim(t,del){const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){cell+='"';i++;}else q=false;}else cell+=ch;}
+    else if(ch==='"'&&cell==='')q=true;
+    else if(ch===del){row.push(cell);cell='';}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(cell);cell='';if(row.length>1||row[0]!=='')rows.push(row);row=[];}
+    else cell+=ch;}
+  if(cell!==''||row.length){row.push(cell);rows.push(row);}
+  const h=(rows.shift()||[]).map(k=>k.trim());return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]])));}
+function readText(text){
+  const t=text.replace(/^﻿/,'').trimStart();
+  if(t[0]==='['||t[0]==='{'){const j=JSON.parse(t);if(Array.isArray(j))return j;
+    const arr=Object.values(j).find(Array.isArray);if(arr)return arr;throw new Error('no array of records in the JSON');}
+  const first=t.slice(0,t.indexOf('\n')>0?t.indexOf('\n'):t.length);
+  return parseDelim(t,first.includes('\t')?'\t':first.includes(';')&&!first.includes(',')?';':',');}
+const low=o=>{const m={};for(const k in o)m[String(k).toLowerCase().replace(/^#/,'').trim()]=o[k];return m;};
+const col=(o,ks)=>{for(const k of ks)if(o[k]!==undefined&&o[k]!==null&&o[k]!=='')return o[k];};
+const num=v=>v===undefined?NaN:+v;
+function process(raw){
+  const rows=[];let skipped=0,seGiven=0,seDerived=0,unmapped=0;
+  for(const r0 of raw){const r=low(r0);
+    const b=num(col(r,['beta','b','effect','log_or']));let p=num(col(r,['pval','p','p_value','pvalue']));
+    const ml=num(col(r,['mlogp','neglog10p','log10p'])),se0=num(col(r,['sebeta','se_beta','se','standard_error']));
+    if(!isFinite(b)||b===0){skipped++;continue;}
+    let za,se;
+    if(se0>0){se=se0;za=Math.abs(b)/se;seGiven++;if(!(p>=0&&p<=1))p=pTwo(za);}
+    else{za=absZ(p,ml);if(!(za>0)){skipped++;continue;}se=Math.abs(b)/za;seDerived++;}
+    if(!(p>0)&&ml>0)p=Math.pow(10,-ml);
+    const code=String(col(r,['phenocode','code','endpoint','trait','pheno'])??''),name=String(col(r,['phenostring','name','phenotype','description'])??code);
+    const ch=chapterOf(code,String(col(r,['category'])??''),name);if(ch==='—')unmapped++;
+    const nc=num(col(r,['n_case','num_cases','n_cases'])),nn=num(col(r,['n_control','num_controls','n_controls']));
+    rows.push({c:code,n:name||code,ch,b,se,z:Math.sign(b)*za,p,nc:isFinite(nc)?nc:null,nn:isFinite(nn)?nn:null,also:[]});}
+  const seen=new Map(),out=[];
+  for(const e of rows){const k=e.b+'|'+e.p+'|'+e.nc;if(seen.has(k)){out[seen.get(k)].also.push(e.n);continue;}seen.set(k,out.length);out.push(e);}
+  return {rows:out,total:rows.length,skipped,seGiven,seDerived,unmapped,cols:raw.length?Object.keys(raw[0]):[]};}
+
+function setData(rows,total,title,note){
+  D=rows;sel=-1;renderRef();ZT=-qnorm(0.025/total);
+  $('zt').textContent=ZT.toFixed(2);$('ztN').textContent=total.toLocaleString('en');
+  const sig=D.filter(e=>Math.abs(e.z)>ZT),top=D.reduce((a,e)=>Math.abs(e.z)>Math.abs(a.z)?e:a,D[0]);
+  if(title)$('title').textContent=title(top);
+  if(note)$('nData').textContent=note;
+  $('kpis').innerHTML=[[total.toLocaleString('en'),'endpoint results'],[D.length.toLocaleString('en'),'after merging identical ones'],[sig.length,'significant (|z| > '+ZT.toFixed(2)+')'],[f(Math.abs(top.z),1),'top |z|: '+esc(top.n)]]
+    .map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
+  render();show(D.indexOf(top));}
+
+async function load(file){
+  const status=$('status');status.textContent=`Reading ${file.name}…`;
+  try{
+    const res=process(readText(await file.text()));
+    if(!res.rows.length){status.textContent=`No usable rows in ${file.name}. It needs beta and pval (or sebeta) columns; found: ${res.cols.slice(0,12).join(', ')||'none'}.`;return;}
+    const note=`Data: ${file.name}, ${res.total.toLocaleString('en')} usable rows${res.skipped?` (${res.skipped} skipped: missing or zero beta, or no p-value)`:''}. Standard errors: ${res.seGiven} taken from the file, ${res.seDerived} derived as |β|/|z| with |z| from the two-sided p-value. ${res.unmapped} endpoints have no ICD chapter and sit under "Other".`;
+    setData(res.rows,res.total,top=>`Strongest result: ${top.n}`,note);
+    status.textContent=`Loaded ${file.name}: ${res.total.toLocaleString('en')} rows, ${res.seDerived} standard errors derived, ${res.unmapped} without a chapter.`;
+  }catch(err){status.textContent=`Could not read ${file.name}: ${err.message}`;}}
+$('file').addEventListener('change',e=>{const fl=e.target.files[0];if(fl)load(fl);e.target.value='';});
+$('pickfile').addEventListener('click',()=>$('file').click());
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag');});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag');});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');const fl=e.dataTransfer&&e.dataTransfer.files[0];if(fl)load(fl);});
+
+fetch('data.json').then(r=>r.json()).then(rows=>{
+  setData(rows,rows.reduce((s,e)=>s+1+e.also.length,0));
+}).catch(()=>{$('strips').innerHTML='<p class="empty">The bundled data.json could not be loaded (browsers block this when the page is opened straight from disk). Serve the folder with a local web server, or use Load data… to open data.json or your own file.</p>';});
+}
+</script>
+</body>
+</html>
