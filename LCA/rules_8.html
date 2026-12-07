@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <script src="https://d3js.org/d3.v7.js"></script>
+    <style>
+        body{
+            display: flex;
+            font-size: 5vw;
+        }
+        svg#canvas{
+            
+            width:30vw;
+            height:200vw;
+            
+        }
+        svg#rules{
+            width:400px;
+            height:100px;
+            border: 1px solid black;
+        }
+        rect.cell{
+            stroke-width: 0.1px;
+            stroke: black;
+            fill: white;
+        }
+        .active{
+            fill: black !important;
+        }
+        .off{
+            fill:white;
+        }
+        button{
+            height: 5vw;
+            margin-left: 1vw;
+            cursor: pointer;
+            background-color: white;
+            border: 1px solid black;
+            transition: .15s ease-out;
+            padding: 1vw 2vw ;
+        }
+        button:hover{
+            
+            color: white;
+            background-color: black;
+            
+        }
+    </style>
+</head>
+<body>
+    <script>
+        const cellWidth = 2;
+        const canvas = d3.select('body').append('svg').attr('id','canvas').attr('viewBox','0 32 160 1000')
+        const grid = {width: 80, height:200 }
+        for (let row = 0; row < grid.height; row++) {
+            for (let col = 0; col < grid.width; col++) {
+                canvas
+                    .append('rect')
+                    .attr('x',col*cellWidth)
+                    .attr('y',row*cellWidth)
+                    .attr('width',cellWidth)
+                    .attr('height',cellWidth)
+                    .classed('cell',true)
+                    .classed('row-'+row,true)
+                    .classed('col-'+col,true)
+                    .on('click',function(){d3.select(this).classed('active',d3.select(this).classed('active')?false:true)})
+                    
+            }
+            canvas.append('br')
+        }
+
+        const rule = (a,b,c, rulesImage)=>{
+            
+            if(rulesImage[0].a(a) && rulesImage[0].b(b) && rulesImage[0].c(c)){
+                return rulesImage[0].output;
+
+            }else if(rulesImage[1].a(a) && rulesImage[1].b(b) && rulesImage[1].c(c)){
+                return rulesImage[1].output;
+
+            }else if(rulesImage[2].a(a) && rulesImage[2].b(b) && rulesImage[2].c(c)){
+                return rulesImage[2].output;
+
+            }else if(rulesImage[3].a(a) && rulesImage[3].b(b) && rulesImage[3].c(c)){
+                return rulesImage[3].output;
+
+            }else if(rulesImage[4].a(a) && rulesImage[4].b(b) && rulesImage[4].c(c)){
+                return rulesImage[4].output;
+
+            }else if(rulesImage[5].a(a) && rulesImage[5].b(b) && rulesImage[5].c(c)){
+                return rulesImage[5].output;
+            }else if(rulesImage[6].a(a) && rulesImage[6].b(b) && rulesImage[6].c(c)){
+                return rulesImage[6].output;
+            }else if(rulesImage[7].a(a) && rulesImage[7].b(b) && rulesImage[7].c(c)){
+                return rulesImage[7].output;
+            }else if(rulesImage[8].a(a) && rulesImage[8].b(b) && rulesImage[8].c(c)){
+                return rulesImage[8].output;
+            }
+            
+            
+        }
+
+        const rulesUI = d3.select('body').append('svg').attr('id','rules').attr('viewBox','0 0 110 40')
+
+        const randomInitialiser = ()=>{
+            d3.selectAll('.row-0').each(function(){
+                d3.select(this).classed('active', ()=>Math.random()>0.45)
+            })
+        }
+        
+
+        let selectedRow = 1;
+
+        const generate = (ruleset)=>{
+            const interval = setInterval(()=>{
+                const currentRow = d3.selectAll('.row-'+selectedRow)
+                const previousRow = d3.selectAll('.row-'+(selectedRow-1))
+                currentRow.each(function(d,i){
+                    
+                    if(i>0 && i< grid.width-1){
+                        d3.select(this)
+                            .classed('active', function(){
+                            const a = d3.select(previousRow.nodes()[i-1]).classed('active')
+                            const b = d3.select(previousRow.nodes()[i]).classed('active')
+                            const c = d3.select(previousRow.nodes()[i+1]).classed('active')
+                            return rule(a,b,c,ruleset)
+                        })
+                    }
+                })
+
+                if(selectedRow < grid.height){
+                    selectedRow++
+                }else{
+                    clearInterval(interval)
+                }
+            },100)
+        }
+        
+
+        const rulesImage = d3.range(0,8,1).map(()=>({a: (a)=>!a, b: (b)=>!b, c: (c)=>!c, output : false}))
+
+        const rulesUIunits = d3.select('#rules')
+            .selectAll('g')
+            .data(rulesImage)
+            .join('g')
+            .style('transform',(d,i)=>`translate(${i*20 -20}px,10px)`)
+        const ruleA = rulesUIunits
+            .append('rect')
+            .attr('x',0)
+            .attr('y',0)
+            .attr('width',5)
+            .attr('height',5)
+            .attr('stroke-width',0.2)
+            .attr('stroke','black')
+            .classed('off', true)
+            .on('click', function(e,d){
+                d3.select(this).classed('off',()=>d3.select(this).classed('off')?false:true)
+                d.a = d3.select(this).classed('off')? (a)=>!a : (a) =>a
+            })
+        const ruleB = rulesUIunits
+            .append('rect')
+            .attr('x',5)
+            .attr('y',0)
+            .attr('width',5)
+            .attr('height',5)
+            .attr('stroke-width',0.2)
+            .attr('stroke','black')
+            .classed('off', true)
+            .on('click', function(e,d){
+                d3.select(this).classed('off',()=>d3.select(this).classed('off')?false:true)
+                d.b = d3.select(this).classed('off')? (b)=>!b : (b) =>b
+            })
+        const ruleC = rulesUIunits
+            .append('rect')
+            .attr('x',10)
+            .attr('y',0)
+            .attr('width',5)
+            .attr('height',5)
+            .attr('stroke-width',0.2)
+            .attr('stroke','black')
+            .classed('off', true)
+            .on('click', function(e,d){
+                d3.select(this).classed('off',()=>d3.select(this).classed('off')?false:true)
+                d.c = d3.select(this).classed('off')? (c)=>!c : (c) =>c
+            })
+        const output = rulesUIunits
+            .append('rect')
+            .attr('x',5)
+            .attr('y',7.5)
+            .attr('width',5)
+            .attr('height',5)
+            .attr('stroke-width',0.2)
+            .attr('stroke','black')
+            .classed('off', true)
+            .on('click', function(e,d){
+                d3.select(this).classed('off',()=>d3.select(this).classed('off')?false:true)
+                d.output = d3.select(this).classed('off')? false : true
+            })
+
+        function go(){
+            console.log(rulesImage)
+            generate(rulesImage);
+        }
+
+    </script>
+    
+    <button onclick="go()">go</button>
+    <button onclick="randomInitialiser()">init</button>
+</body>
+</html>
